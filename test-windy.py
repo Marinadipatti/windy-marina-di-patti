@@ -1,40 +1,61 @@
 import os
-import json
-import urllib.request
-import urllib.parse
-import urllib.error
+import requests
 
-api_key = os.environ["WU_API_KEY"]
+# Lettura Weather Underground
+r = requests.get(
+    "https://api.weather.com/v2/pws/observations/current",
+    params={
+        "stationId": "IPATTI27",
+        "format": "json",
+        "units": "m",
+        "numericPrecision": "decimal",
+        "apiKey": os.environ["WU_API_KEY"]
+    },
+    timeout=30
+)
 
-params = urllib.parse.urlencode({
-    "stationId": "IPATTI27",
-    "format": "json",
-    "units": "m",
-    "numericPrecision": "decimal",
-    "apiKey": api_key
-})
+if r.status_code != 200:
+    raise SystemExit(f"Errore Weather Underground: {r.status_code}")
 
-url = "https://api.weather.com/v2/pws/observations/current?" + params
+obs = r.json()["observations"][0]
+m = obs["metric"]
 
-try:
-    with urllib.request.urlopen(url, timeout=30) as response:
-        data = json.load(response)
-except urllib.error.HTTPError as error:
-    raise SystemExit(f"Errore HTTP: {error.code}") from None
-except urllib.error.URLError:
-    raise SystemExit("Errore di connessione") from None
+# Preparazione dati Windy
+dati = {
+    "id": "xMDWN0C",
+    "time": obs["obsTimeUtc"],
+    "temp": m.get("temp"),
+    "humidity": obs.get("humidity"),
+    "mbar": m.get("pressure"),
+    "winddir": obs.get("winddir"),
+    "dewpoint": m.get("dewpt"),
+    "uv": obs.get("uv"),
+    "solarradiation": obs.get("solarRadiation"),
+    "stationtype": "Ventus W850"
+}
 
-observations = data.get("observations", [])
+if m.get("windSpeed") is not None:
+    dati["wind"] = m["windSpeed"] / 3.6
 
-if not observations:
-    raise SystemExit("Nessuna osservazione disponibile")
+if m.get("windGust") is not None:
+    dati["gust"] = m["windGust"] / 3.6
 
-obs = observations[0]
+dati = {k: v for k, v in dati.items() if v is not None}
 
-print("TEST WEATHER UNDERGROUND")
-print("Stazione: IPATTI27")
-print("----------------------------")
-print(json.dumps(obs, indent=2, ensure_ascii=False))
-print("----------------------------")
-print("Lettura completata correttamente")
-print("Nessun dato trasmesso a Windy")
+# Trasmissione Windy API v2
+risposta = requests.get(
+    "https://stations.windy.com/api/v2/observation/update",
+    params=dati,
+    headers={
+        "Authorization": "Bearer " + os.environ["WINDY_PASSWORD"]
+    },
+    timeout=30
+)
+
+print("Dati meteorologici:", dati)
+print("Risposta Windy:", risposta.status_code)
+
+if risposta.status_code == 200:
+    print("Trasmissione accettata da Windy!")
+else:
+    raise SystemExit("Trasmissione non riuscita")
