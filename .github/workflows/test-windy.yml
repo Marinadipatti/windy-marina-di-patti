@@ -18,8 +18,8 @@ jobs:
 
       - name: Install dependencies
         run: pip install requests
-
       - name: Test Weather Underground
         env:
           WU_API_KEY: ${{ secrets.WU_API_KEY }}
+          WINDY_PASSWORD: ${{ secrets.WINDY_PASSWORD }}
         run: python test-windy.py
