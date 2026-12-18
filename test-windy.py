@@ -134,7 +134,10 @@ try:
 
 except Exception:
     print("Errore di trasmissione Windy")
+if not windy_ok:
+    raise SystemExit("Trasmissione Windy non riuscita")
 
+raise SystemExit(0)
 # Trasmissione PWSWeather
 from datetime import datetime, timezone
 
