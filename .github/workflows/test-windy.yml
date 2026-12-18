@@ -24,4 +24,5 @@ jobs:
         env:
           WU_API_KEY: ${{ secrets.WU_API_KEY }}
           WINDY_PASSWORD: ${{ secrets.WINDY_PASSWORD }}
+          PWS_API_KEY: ${{ secrets.PWS_API_KEY }}
         run: python test-windy.py
