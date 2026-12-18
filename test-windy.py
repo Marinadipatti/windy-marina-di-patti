@@ -145,7 +145,7 @@ def converti(valore, fattore, offset=0):
 
 try:
     dati_pws = {
-        "ID": "PWL8PBI1L",
+        "ID": "pwl8pbi1l",",
         "PASSWORD": os.environ["PWS_API_KEY"],
         "dateutc": datetime.fromtimestamp(
             obs["epoch"], timezone.utc
