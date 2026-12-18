@@ -113,19 +113,84 @@ except Exception:
 dati = {k: v for k, v in dati.items() if v is not None}
 
 # Trasmissione Windy API v2
-risposta = requests.get(
-    "https://stations.windy.com/api/v2/observation/update",
-    params=dati,
-    headers={
-        "Authorization": "Bearer " + os.environ["WINDY_PASSWORD"]
-    },
-    timeout=30
-)
+windy_ok = False
+pws_ok = False
 
-print("Dati meteorologici:", dati)
-print("Risposta Windy:", risposta.status_code)
+try:
+    risposta = requests.get(
+        "https://stations.windy.com/api/v2/observation/update",
+        params=dati,
+        headers={
+            "Authorization": "Bearer " + os.environ["WINDY_PASSWORD"]
+        },
+        timeout=30
+    )
 
-if risposta.status_code == 200:
-    print("Trasmissione accettata da Windy!")
-else:
-    raise SystemExit("Trasmissione non riuscita")
+    print("Risposta Windy:", risposta.status_code)
+    windy_ok = risposta.status_code == 200
+
+    if windy_ok:
+        print("Trasmissione accettata da Windy!")
+
+except Exception:
+    print("Errore di trasmissione Windy")
+
+# Trasmissione PWSWeather
+from datetime import datetime, timezone
+
+def converti(valore, fattore, offset=0):
+    if valore is None:
+        return None
+    return round(valore * fattore + offset, 4)
+
+try:
+    dati_pws = {
+        "ID": "PWL8PBI1L",
+        "PASSWORD": os.environ["PWS_API_KEY"],
+        "dateutc": datetime.fromtimestamp(
+            obs["epoch"], timezone.utc
+        ).strftime("%Y-%m-%d %H:%M:%S"),
+        "tempf": converti(m.get("temp"), 1.8, 32),
+        "dewptf": converti(m.get("dewpt"), 1.8, 32),
+        "humidity": obs.get("humidity"),
+        "baromin": converti(m.get("pressure"), 0.029529983),
+        "winddir": obs.get("winddir"),
+        "windspeedmph": converti(m.get("windSpeed"), 0.621371),
+        "windgustmph": converti(m.get("windGust"), 0.621371),
+        "rainin": converti(dati.get("precip"), 1 / 25.4),
+        "dailyrainin": converti(m.get("precipTotal"), 1 / 25.4),
+        "solarradiation": obs.get("solarRadiation"),
+        "UV": obs.get("uv"),
+        "softwaretype": "Ventus W850",
+        "action": "updateraw"
+    }
+
+    dati_pws = {
+        k: v for k, v in dati_pws.items()
+        if v is not None
+    }
+
+    risposta_pws = requests.get(
+        "https://pwsupdate.pwsweather.com/api/v1/submitwx",
+        params=dati_pws,
+        timeout=30,
+        allow_redirects=False
+    )
+
+    print("Risposta PWSWeather:", risposta_pws.status_code)
+
+    pws_ok = (
+        risposta_pws.status_code == 200
+        and risposta_pws.text.strip().lower().startswith("success")
+    )
+
+    if pws_ok:
+        print("Trasmissione accettata da PWSWeather!")
+    else:
+        print("PWSWeather: accettazione da verificare")
+
+except Exception:
+    print("Errore di trasmissione PWSWeather")
+
+if not windy_ok or not pws_ok:
+    raise SystemExit("Una o piu trasmissioni da verificare")
