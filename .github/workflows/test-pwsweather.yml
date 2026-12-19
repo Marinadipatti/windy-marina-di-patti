@@ -1,0 +1,64 @@
+name: Test PWSWeather
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Test PWSWeather API
+        env:
+          PWS_API_KEY: ${{ secrets.PWS_API_KEY }}
+          WU_API_KEY: ${{ secrets.WU_API_KEY }}
+        run: |
+          python - <<'PY'
+          import os
+          import requests
+
+          r = requests.get(
+              "https://api.weather.com/v2/pws/observations/current",
+              params={
+                  "stationId": "IPATTI27",
+                  "format": "json",
+                  "units": "m",
+                  "numericPrecision": "decimal",
+                  "apiKey": os.environ["WU_API_KEY"]
+              },
+              timeout=30
+          )
+
+          if r.status_code != 200:
+              raise SystemExit("Errore Weather Underground")
+
+          obs = r.json()["observations"][0]
+          m = obs["metric"]
+
+          try:
+              pws = requests.get(
+                  "https://pwsupdate.pwsweather.com/api/v1/submitwx",
+                  params={
+                      "ID": "PWL8PBI1L",
+                      "PASSWORD": os.environ["PWS_API_KEY"].strip(),
+                      "dateutc": obs["obsTimeUtc"].replace("T", " ").replace("Z", ""),
+                      "tempf": round(m["temp"] * 1.8 + 32, 2),
+                      "humidity": obs["humidity"],
+                      "action": "updateraw"
+                  },
+                  timeout=30,
+                  allow_redirects=False
+              )
+          except requests.RequestException:
+              raise SystemExit("Errore di connessione PWSWeather")
+
+          print("Risposta PWSWeather:", pws.status_code)
+
+          if pws.status_code != 200:
+              raise SystemExit("Trasmissione rifiutata")
+
+          if not pws.text.strip().lower().startswith("success"):
+              raise SystemExit("Accettazione da verificare")
+
+          print("Trasmissione accettata!")
+          PY
