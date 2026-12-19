@@ -37,7 +37,7 @@ jobs:
 
           try:
               pws = requests.get(
-                  "https://pwsupdate.pwsweather.com/api/v1/submitwx",
+                  "https://pwsweather.com/pwsupdate/pwsupdate.php",
                   params={
                       "ID": "PWL8PBI1L",
                       "PASSWORD": os.environ["PWS_API_KEY"].strip(),
